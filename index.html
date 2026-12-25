@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { margin: 0; background: #111; display: flex; justify-content: center; align-items: center; height: 100vh; color: white; font-family: sans-serif; }
+    #box { font-size: 60px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <!-- ၁ မိနစ်စာ (60 seconds), 1080x1920 (TikTok/Shorts Size), 30fps -->
+  <div id="root" data-duration="60" data-width="1080" data-height="1920" data-fps="30">
+    <div id="box">Hello HyperFrames!</div>
+  </div>
+
+  <script>
+    // HyperFrames ၏ Frame အလိုက် အချိန်ထိန်းချုပ်မှု (Seekable Timeline)
+    window.__hf_seek = (timeInSeconds) => {
+      const box = document.getElementById('box');
+      box.style.transform = `translateY(${Math.sin(timeInSeconds * 2) * 100}px)`;
+      box.innerText = `Time: ${timeInSeconds.toFixed(1)}s`;
+    };
+  </script>
+</body>
+</html>
