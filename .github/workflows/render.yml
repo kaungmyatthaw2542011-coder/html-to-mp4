@@ -104,32 +104,16 @@ jobs:
                           sidx = html.find('<script')
                           html = (html[:sidx] + tag + '\n' + html[sidx:]) if sidx != -1 else (tag + html)
 
-          # Debug & fix script placement for drawChar
-          body_pos = html.lower().find('<body')
-          scripts = list(re.finditer(r'<script[^>]*>.*?</script>', html, re.DOTALL | re.IGNORECASE))
-          print(f'Found {len(scripts)} script tags (body at {body_pos})')
-          for idx, sm in enumerate(scripts):
-              txt = sm.group(0)
-              where = 'HEAD' if (body_pos != -1 and sm.start() < body_pos) else 'BODY'
-              has_def = bool(re.search(r'window\.drawChar\s*=', txt))
-              has_call = 'window.drawChar(' in txt
-              has_hf = '__hf' in txt
-              print(f'  script[{idx}] {where} len={len(txt)} def_drawChar={has_def} call_drawChar={has_call} has_hf={has_hf}')
-
-          def_matches = [sm for sm in scripts if re.search(r'window\.drawChar\s*=', sm.group(0))]
-          if def_matches and body_pos != -1 and def_matches[0].start() < body_pos:
-              dm = def_matches[0]
-              block = dm.group(0)
-              html = html[:dm.start()] + html[dm.end():]
-              bmatch = re.search(r'<body[^>]*>', html, re.IGNORECASE)
-              if bmatch:
-                  html = html[:bmatch.end()] + '\n' + block + '\n' + html[bmatch.end():]
-                  print('Moved drawChar script from HEAD to start of BODY.')
+          # Print every line mentioning drawChar
+          print('--- drawChar lines ---')
+          for ln, line in enumerate(html.splitlines(), 1):
+              if 'drawChar' in line:
+                  print(f'L{ln}: {line.strip()[:160]}')
+          print('----------------------')
 
           with open(html_path, 'w', encoding='utf-8') as f:
               f.write(html)
-          new_mb = os.path.getsize(html_path) / (1024 * 1024)
-          print(f'Updated index.html: {new_mb:.2f} MB')
+          print(f'Updated index.html: {os.path.getsize(html_path)/(1024*1024):.2f} MB')
           PY
 
       - name: Install Browser for HyperFrames
