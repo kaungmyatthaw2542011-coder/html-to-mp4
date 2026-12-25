@@ -64,26 +64,17 @@ jobs:
               m = re.search(r'\b(const|let|var)\s+SCENE\s*=\s*(\{)', html)
               if m:
                   start_obj = m.start(2)
-                  i = start_obj
-                  depth = 0
-                  in_str = None
-                  esc = False
-                  n = len(html)
+                  i, depth, in_str, esc, n = start_obj, 0, None, False, len(html)
                   end_obj = None
                   while i < n:
                       ch = html[i]
                       if in_str:
-                          if esc:
-                              esc = False
-                          elif ch == '\\':
-                              esc = True
-                          elif ch == in_str:
-                              in_str = None
+                          if esc: esc = False
+                          elif ch == '\\': esc = True
+                          elif ch == in_str: in_str = None
                       else:
-                          if ch in ('"', "'", '`'):
-                              in_str = ch
-                          elif ch == '{':
-                              depth += 1
+                          if ch in ('"', "'", '`'): in_str = ch
+                          elif ch == '{': depth += 1
                           elif ch == '}':
                               depth -= 1
                               if depth == 0:
@@ -104,15 +95,37 @@ jobs:
                           sidx = html.find('<script')
                           html = (html[:sidx] + tag + '\n' + html[sidx:]) if sidx != -1 else (tag + html)
 
-          # Print lines 30-52 to inspect context around L41
-          lines = html.splitlines()
-          print('--- L30..L52 ---')
-          for ln in range(30, min(len(lines) + 1, 53)):
-              print(f'L{ln}: {lines[ln-1][:140]}')
-          print('--- L612..L622 ---')
-          for ln in range(612, min(len(lines) + 1, 623)):
-              print(f'L{ln}: {lines[ln-1][:140]}')
-          print('----------------')
+          # Fix uninvoked arrow function: () => { window.LOOKS = ... window.drawChar = ... }
+          am = re.search(r'(\(\)\s*=>\s*\{)\s*window\.LOOKS\s*=', html)
+          if am:
+              start_arrow = am.start(1)
+              start_brace = html.find('{', start_arrow)
+              i, depth, in_str, esc, n = start_brace, 0, None, False, len(html)
+              end_brace = None
+              while i < n:
+                  ch = html[i]
+                  if in_str:
+                      if esc: esc = False
+                      elif ch == '\\': esc = True
+                      elif ch == in_str: in_str = None
+                  else:
+                      if ch == '/' and i + 1 < n and html[i+1] == '/':
+                          nl = html.find('\n', i)
+                          i = nl + 1 if nl != -1 else n
+                          continue
+                      if ch in ('"', "'", '`'): in_str = ch
+                      elif ch == '{': depth += 1
+                      elif ch == '}':
+                          depth -= 1
+                          if depth == 0:
+                              end_brace = i + 1
+                              break
+                  i += 1
+              if end_brace:
+                  tail = html[end_brace:end_brace+8].lstrip()
+                  if not tail.startswith(')'):
+                      html = html[:start_arrow] + '(' + html[start_arrow:end_brace] + ')()' + html[end_brace:]
+                      print('FIXED: wrapped uninvoked () => { window.LOOKS / drawChar } as (() => { ... })()')
 
           with open(html_path, 'w', encoding='utf-8') as f:
               f.write(html)
