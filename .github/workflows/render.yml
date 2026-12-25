@@ -28,79 +28,103 @@ jobs:
           html_path = 'index.html'
           size_mb = os.path.getsize(html_path) / (1024 * 1024)
           print(f'Original index.html: {size_mb:.2f} MB')
-          if size_mb < 15.0:
-              print('Under 15 MB, skipping split.')
-              raise SystemExit(0)
 
           with open(html_path, 'r', encoding='utf-8') as f:
               html = f.read()
 
-          os.makedirs('hf_assets', exist_ok=True)
-          ext_map = {
-              'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/ogg': 'ogg',
-              'font/ttf': 'ttf', 'font/woff2': 'woff2', 'font/woff': 'woff', 'font/otf': 'otf',
-              'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp',
-          }
-          counter = [0]
+          if size_mb >= 15.0:
+              os.makedirs('hf_assets', exist_ok=True)
+              ext_map = {
+                  'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/ogg': 'ogg',
+                  'font/ttf': 'ttf', 'font/woff2': 'woff2', 'font/woff': 'woff', 'font/otf': 'otf',
+                  'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp',
+              }
+              counter = [0]
 
-          def repl_data_uri(m):
-              mime = m.group(1).lower()
-              b64 = m.group(2)
-              if len(b64) < 10000:
-                  return m.group(0)
-              ext = ext_map.get(mime, 'bin')
-              counter[0] += 1
-              out_name = f'hf_assets/asset_{counter[0]}.{ext}'
-              with open(out_name, 'wb') as out:
-                  out.write(base64.b64decode(b64))
-              print(f'Extracted {out_name} ({os.path.getsize(out_name)/1024:.1f} KB)')
-              return out_name
+              def repl_data_uri(m):
+                  mime = m.group(1).lower()
+                  b64 = m.group(2)
+                  if len(b64) < 10000:
+                      return m.group(0)
+                  ext = ext_map.get(mime, 'bin')
+                  counter[0] += 1
+                  out_name = f'hf_assets/asset_{counter[0]}.{ext}'
+                  with open(out_name, 'wb') as out:
+                      out.write(base64.b64decode(b64))
+                  print(f'Extracted {out_name} ({os.path.getsize(out_name)/1024:.1f} KB)')
+                  return out_name
 
-          html = re.sub(
-              r'data:(audio/[a-z0-9.+-]+|font/[a-z0-9.+-]+|image/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)',
-              repl_data_uri,
-              html,
-              flags=re.IGNORECASE,
-          )
+              html = re.sub(
+                  r'data:(audio/[a-z0-9.+-]+|font/[a-z0-9.+-]+|image/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)',
+                  repl_data_uri,
+                  html,
+                  flags=re.IGNORECASE,
+              )
 
-          m = re.search(r'\b(const|let|var)\s+SCENE\s*=\s*(\{)', html)
-          if m:
-              start_obj = m.start(2)
-              i = start_obj
-              depth = 0
-              in_str = None
-              esc = False
-              n = len(html)
-              end_obj = None
-              while i < n:
-                  ch = html[i]
-                  if in_str:
-                      if esc:
-                          esc = False
-                      elif ch == '\\':
-                          esc = True
-                      elif ch == in_str:
-                          in_str = None
-                  else:
-                      if ch in ('"', "'", '`'):
-                          in_str = ch
-                      elif ch == '{':
-                          depth += 1
-                      elif ch == '}':
-                          depth -= 1
-                          if depth == 0:
-                              end_obj = i + 1
-                              break
-                  i += 1
-              if end_obj and (end_obj - start_obj) > 500000:
-                  scene_js = 'hf_assets/scene_data.js'
-                  with open(scene_js, 'w', encoding='utf-8') as out:
-                      out.write('window.__SCENE_DATA__ = ' + html[start_obj:end_obj] + ';')
-                  print(f'Extracted {scene_js} ({os.path.getsize(scene_js)/(1024*1024):.2f} MB)')
-                  html = html[:start_obj] + 'window.__SCENE_DATA__' + html[end_obj:]
-                  tag = '<script src="hf_assets/scene_data.js"></script>'
-                  sidx = html.find('<script')
-                  html = (html[:sidx] + tag + '\n' + html[sidx:]) if sidx != -1 else (tag + html)
+              m = re.search(r'\b(const|let|var)\s+SCENE\s*=\s*(\{)', html)
+              if m:
+                  start_obj = m.start(2)
+                  i = start_obj
+                  depth = 0
+                  in_str = None
+                  esc = False
+                  n = len(html)
+                  end_obj = None
+                  while i < n:
+                      ch = html[i]
+                      if in_str:
+                          if esc:
+                              esc = False
+                          elif ch == '\\':
+                              esc = True
+                          elif ch == in_str:
+                              in_str = None
+                      else:
+                          if ch in ('"', "'", '`'):
+                              in_str = ch
+                          elif ch == '{':
+                              depth += 1
+                          elif ch == '}':
+                              depth -= 1
+                              if depth == 0:
+                                  end_obj = i + 1
+                                  break
+                      i += 1
+                  if end_obj and (end_obj - start_obj) > 500000:
+                      scene_js = 'hf_assets/scene_data.js'
+                      with open(scene_js, 'w', encoding='utf-8') as out:
+                          out.write('window.__SCENE_DATA__ = ' + html[start_obj:end_obj] + ';')
+                      print(f'Extracted {scene_js} ({os.path.getsize(scene_js)/(1024*1024):.2f} MB)')
+                      html = html[:start_obj] + 'window.__SCENE_DATA__' + html[end_obj:]
+                      tag = '<script src="hf_assets/scene_data.js"></script>'
+                      bmatch = re.search(r'<body[^>]*>', html, re.IGNORECASE)
+                      if bmatch:
+                          html = html[:bmatch.end()] + '\n' + tag + '\n' + html[bmatch.end():]
+                      else:
+                          sidx = html.find('<script')
+                          html = (html[:sidx] + tag + '\n' + html[sidx:]) if sidx != -1 else (tag + html)
+
+          # Debug & fix script placement for drawChar
+          body_pos = html.lower().find('<body')
+          scripts = list(re.finditer(r'<script[^>]*>.*?</script>', html, re.DOTALL | re.IGNORECASE))
+          print(f'Found {len(scripts)} script tags (body at {body_pos})')
+          for idx, sm in enumerate(scripts):
+              txt = sm.group(0)
+              where = 'HEAD' if (body_pos != -1 and sm.start() < body_pos) else 'BODY'
+              has_def = bool(re.search(r'window\.drawChar\s*=', txt))
+              has_call = 'window.drawChar(' in txt
+              has_hf = '__hf' in txt
+              print(f'  script[{idx}] {where} len={len(txt)} def_drawChar={has_def} call_drawChar={has_call} has_hf={has_hf}')
+
+          def_matches = [sm for sm in scripts if re.search(r'window\.drawChar\s*=', sm.group(0))]
+          if def_matches and body_pos != -1 and def_matches[0].start() < body_pos:
+              dm = def_matches[0]
+              block = dm.group(0)
+              html = html[:dm.start()] + html[dm.end():]
+              bmatch = re.search(r'<body[^>]*>', html, re.IGNORECASE)
+              if bmatch:
+                  html = html[:bmatch.end()] + '\n' + block + '\n' + html[bmatch.end():]
+                  print('Moved drawChar script from HEAD to start of BODY.')
 
           with open(html_path, 'w', encoding='utf-8') as f:
               f.write(html)
