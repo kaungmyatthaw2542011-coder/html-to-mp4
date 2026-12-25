@@ -104,12 +104,15 @@ jobs:
                           sidx = html.find('<script')
                           html = (html[:sidx] + tag + '\n' + html[sidx:]) if sidx != -1 else (tag + html)
 
-          # Print every line mentioning drawChar
-          print('--- drawChar lines ---')
-          for ln, line in enumerate(html.splitlines(), 1):
-              if 'drawChar' in line:
-                  print(f'L{ln}: {line.strip()[:160]}')
-          print('----------------------')
+          # Print lines 30-52 to inspect context around L41
+          lines = html.splitlines()
+          print('--- L30..L52 ---')
+          for ln in range(30, min(len(lines) + 1, 53)):
+              print(f'L{ln}: {lines[ln-1][:140]}')
+          print('--- L612..L622 ---')
+          for ln in range(612, min(len(lines) + 1, 623)):
+              print(f'L{ln}: {lines[ln-1][:140]}')
+          print('----------------')
 
           with open(html_path, 'w', encoding='utf-8') as f:
               f.write(html)
