@@ -1,0 +1,33 @@
+name: Render HTML to MP4
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  render-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install Browser for HyperFrames
+        run: npx hyperframes browser ensure
+
+      - name: Render HTML to MP4
+        run: npx hyperframes render --output final.mp4
+
+      - name: Upload MP4 Video
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: final.mp4
